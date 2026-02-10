@@ -3,7 +3,6 @@ package com.shopping.BuyBuddy.service;
 import java.util.Date;
 import java.util.Optional;
 
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -29,17 +28,22 @@ import com.shopping.BuyBuddy.util.JwtUtil;
 @Service
 public class AuthService {
 	
-	@Autowired
-	private UserRepository userRepository;
-
-	@Autowired
-	private PasswordEncoder passwordEncoder;
-
-	@Autowired
-	private EmailService emailService;
 	
-	@Autowired
-	private JwtUtil jwtUtil;
+	private final UserRepository userRepository;	
+	private final PasswordEncoder passwordEncoder;
+	private final EmailService emailService;
+	private final JwtUtil jwtUtil;
+
+	public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder, EmailService emailService,
+			JwtUtil jwtUtil) {
+		super();
+		this.userRepository = userRepository;
+		this.passwordEncoder = passwordEncoder;
+		this.emailService = emailService;
+		this.jwtUtil = jwtUtil;
+	}
+
+
 
 	@Value("${jwt.access-expiration-ms}")
 	private long accessTokenExpiration;
@@ -48,7 +52,7 @@ public class AuthService {
 	private long refreshTokenExpiration;
 	
 	@Value("${spring.mail.username}")
-	private String FROM_EMAIL;
+	private String FROM_EMAIL; 
 	
 	@Transactional 
 	public RegisterUserResponseDTO registerUser(RegisterUserRequest request) {
@@ -64,7 +68,7 @@ public class AuthService {
 		
 		user.setUserName(request.getUserName().trim());
 		user.setUserEmail(request.getUserEmail().trim());
-		user.setPassword(passwordEncoder.encode(request.getPassword()).trim());
+		user.setPassword(passwordEncoder.encode(request.getPassword()));
 		user.setRole(Role.USER);
 		user.setMobile(request.getMobile().trim());
 		User savedUser = userRepository.save(user);
@@ -80,7 +84,7 @@ public class AuthService {
 	}
 	
 	
-	
+	@Transactional 
 	public LoginUserResponseDTO loginUser(LoginUserRequest request) {
 		
 		
@@ -92,6 +96,10 @@ public class AuthService {
 		
 		
 		User user = byUserEmail.get();
+		
+		if(!user.isAccountActive()) {
+			throw new IllegalStateException("Account is inactive");
+		}
 		
 		if(!passwordEncoder.matches(request.getPassword(), user.getPassword())) {
 			throw new InvalidPasswordException(AuthConstants.ERROR_PASSWORD_INVALID);
@@ -160,7 +168,7 @@ public class AuthService {
 	 
 	
 	
-	
+	@Transactional
 	public void logout(String refreshToken) {
 		
 		if(!jwtUtil.validateToken(refreshToken) || !jwtUtil.validateTokenType(refreshToken, "REFRESH")) {
